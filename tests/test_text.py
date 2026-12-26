@@ -14,6 +14,29 @@ class Tokenizer:
     def __call__(self,texts,**kwargs):
         return {'input_ids':[[2 if token==',' else sum(map(ord,token))%100+3 for token in re.findall(r',|[^,\s]+',s) for _ in range(self.repeat)] for s in texts]}
 
+class SingleTextTokenizer:
+    """ComfyUI 0.50 contract: no batched call or truncation keyword."""
+    def __init__(self, repeat=1):
+        self.reference = Tokenizer(repeat)
+    def get_vocab(self):
+        return self.reference.get_vocab()
+    def encode(self, text, add_special_tokens=True):
+        assert isinstance(text, str) and not add_special_tokens
+        return self.reference([text])['input_ids'][0]
+
+
+@pytest.mark.parametrize('line', ['', 'a (red:1.2) cup', '赤い (花:1.5) BREAK blue', 'x ' * 85])
+def test_single_text_matches_legacy_tokenization(line):
+    def classic(tokenizer):
+        chunks, count = ClassicEngine(clip_model(), tokenizer, 'Original').tokenize_line(line)
+        return count, [(c.tokens, c.multipliers) for c in chunks]
+    def anima(factory):
+        clip = NS(tokenizer=NS(qwen3_06b=NS(tokenizer=factory()), t5xxl=NS(tokenizer=factory(2))))
+        return AnimaEncoder(clip, {'text': {'emphasis': 'Original'}}).tokens(line)
+    assert classic(SingleTextTokenizer()) == classic(Tokenizer())
+    assert anima(SingleTextTokenizer) == anima(Tokenizer)
+
+
 class Transformer:
     def __init__(self):self.calls=[]
     def __call__(self,tokens,mask,**kwargs):

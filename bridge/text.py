@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 import torch
 from .binding import digest, tensor_hash
+from .classic import tokenize_segments
 from .infotext import parse_loras
 from .spec import BridgeError, canonical
 from .schedules import SAMPLER_OPTIONS, step_plan
@@ -80,8 +81,8 @@ class AnimaEncoder:
     def tokens(self,line):
         parsed=parse_prompt_attention(line,self.cfg['text']['emphasis'])
         texts=[t for t,w in parsed]
-        q=self.qwen(texts,truncation=False,add_special_tokens=False)['input_ids']
-        t=self.t5(texts,truncation=False,add_special_tokens=False)['input_ids']
+        q=tokenize_segments(self.qwen, texts)
+        t=tokenize_segments(self.t5, texts)
         qids=[x for row in q for x in row] or [151643]
         tids=[x for row in t for x in row]+[1]
         weights=[w for row,(_,w) in zip(t,parsed) for x in row]+[1.0]

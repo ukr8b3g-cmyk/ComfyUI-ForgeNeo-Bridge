@@ -5,6 +5,14 @@ import torch
 from ..vendor.forge.parsing import parse_prompt_attention
 
 
+def tokenize_segments(tokenizer, texts):
+    """Keep one ID list per emphasis span, without inserting BOS/EOS."""
+    # ComfyUI 0.50's native tokenizer accepts one string, with no truncation kwarg.
+    if callable(getattr(tokenizer, "encode", None)) and not hasattr(tokenizer, "batch_encode_plus"):
+        return [tokenizer.encode(text, add_special_tokens=False) for text in texts]
+    return tokenizer(texts, truncation=False, add_special_tokens=False)["input_ids"]
+
+
 def apply_emphasis(name, z, multipliers):
     """backend/text_processing/emphasis.py"""
     if name == "Original":
@@ -52,7 +60,7 @@ class ClassicEngine:
         return chunk
 
     def tokenize(self, texts):
-        return self.tokenizer(texts, truncation=False, add_special_tokens=False)["input_ids"]
+        return tokenize_segments(self.tokenizer, texts)
 
     def tokenize_line(self, line):
         parsed = parse_prompt_attention(line, self.emphasis)
